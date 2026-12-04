@@ -9,11 +9,11 @@ This repository holds the core code of the project. The project asks whether per
 Every training setting is one run of `ecgfp/train.py`, and the setting is chosen with `--aug`.
 
 ```
-python -m ecgfp.train --data data/arrays --out runs/plain --input-fs 250
-python -m ecgfp.train --data data/arrays --out runs/main --input-fs 250 --aug wavelet --level 1
+python -m ecgfp.train --data data/arrays --out runs/plain
+python -m ecgfp.train --data data/arrays --out runs/main --aug wavelet
 ```
 
-The first command is plain training. The second is the main method, the adversarial phase perturbation in frequency bands over time. The other settings are listed by `python -m ecgfp.train --help`. Each run writes `best.pt`, the weights of the epoch with the best macro AUROC on PTB-XL fold 9, and `train_log.json`, which holds the training curve and the configuration. A GPU is used when one is available, and otherwise the code runs on the CPU.
+The first command is plain training. The second is the main method, the adversarial phase perturbation in frequency bands over time. The other settings are listed by `python -m ecgfp.train --help`. Every setting runs by default at the strength used in the report, and `--level` changes it. Each run writes `best.pt`, the weights of the epoch with the best macro AUROC on PTB-XL fold 9, and `train_log.json`, which holds the training curve and the configuration. A GPU is used when one is available, and otherwise the code runs on the CPU.
 
 ## Data
 

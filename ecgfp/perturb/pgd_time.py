@@ -3,10 +3,11 @@
     delta_0 ~ U(-eps, eps) iid per sample, lead and time step        (uniform random start)
     delta_{k+1} = clip(delta_k + eta sign(grad_delta L(x + delta_k)), -eps, eps),  k = 0..K-1
     x' = x + delta_K
-K = 5, eta = 2.5 eps / K (Madry's step rule). The default eps = 25 uV is the IEC amplitude / ST tolerance,
-i.e. no sample moves by
+K = 5, eta = 2.5 eps / K (Madry's step rule). The module default eps = 25 uV (EPS_UV) is the IEC amplitude / ST
+tolerance, i.e. no sample moves by
 more than the smallest amplitude change the standard tolerates. In standardised units eps / 235.59 uV
-(norm_stats.json global std) = 0.1061. The perturbation is per lead and per sample, as in Madry's PGD
+(norm_stats.json global std) = 0.1061. ecgfp.train uses eps = 3.33 uV by default, the strength of the report's setting
+(methods.DEFAULT_LEVEL). The perturbation is per lead and per sample, as in Madry's PGD
 (it does not keep III = II - I exactly; each of the four relations is off by at most 3 eps).
 Attack in eval mode with frozen parameters (base.attack_mode); fp16-safe gradients (base.attack_grad).
 """

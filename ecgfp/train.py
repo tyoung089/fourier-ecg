@@ -58,7 +58,8 @@ def build_parser():
     ap.add_argument("--data", required=True, help="folder with *_x.npy, *_meta.parquet, classes.json")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--input-fs", type=int, default=500, choices=[500, 250, 100], help="model input rate")
+    ap.add_argument("--input-fs", type=int, default=250, choices=[500, 250, 100],
+                    help="model input rate (default 250 Hz, the report's)")
     ap.add_argument("--harmonize", default="none", choices=["none"],
                     help="input pipeline at load time (none: the stored records); recorded in the config")
     ap.add_argument("--arch", default="xresnet1d50", choices=ARCHS, help="the network; recorded in the config")
@@ -81,10 +82,12 @@ def build_parser():
     ap.add_argument("--aug", default="none", choices=PM.AUG_CHOICES, help="training perturbation (none = ERM)")
     ap.add_argument("--family", default=None, choices=PM.FAMILIES, help="--aug rand: spectral family")
     ap.add_argument("--level", type=float, default=None,
-                    help="budget: rand = family knob (rad, dB, or s for 'both'); pgd eps uV (25); "
-                         "phaseat eps rad (pi/12); wavelet, wavelet-rand, wavelet-mag, wavelet-mag-rand scale "
-                         "s (1); wavelet-both, wavelet-both-rand common multiple c (1)")
-    ap.add_argument("--both-ref", default=None, help="--family both: 'eps_ref_rad,db_ref_dB' (the 10%%-RMS levels)")
+                    help="budget; default = the report's strength: rand = family knob (rad, dB, or s for 'both'; "
+                         "phase 0.226452, magnitude 1.80879, both 0.697587); pgd eps uV (3.33); phaseat eps rad "
+                         "(pi/12); wavelet, wavelet-rand scale s (1); wavelet-mag, wavelet-mag-rand scale s (0.669); "
+                         "wavelet-both, wavelet-both-rand common multiple c (0.395)")
+    ap.add_argument("--both-ref", default=None, help="--family both: 'eps_ref_rad,db_ref_dB' (the 10%%-RMS levels; "
+                                                     "default 0.226452,1.80879)")
     ap.add_argument("--attack-steps", type=int, default=PM.DEFAULT_STEPS)
     ap.add_argument("--warmup-epochs", type=int, default=PM.DEFAULT_WARMUP,
                     help="attacks and the random draws (wavelet-rand, wavelet-mag-rand, wavelet-both-rand): epochs "

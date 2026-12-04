@@ -2,24 +2,26 @@
 
     --aug none                      ERM, unchanged code path and config (no "aug" key)
     --aug std                       standard ECG augmentation (standard_aug.py)
-    --aug rand --family F --level L [--both-ref EPS,DB]   random spectral family (random_aug.py)
-    --aug pgd     [--level 25]      time-domain L-inf PGD, eps in uV (pgd_time.py)
+    --aug rand --family F [--level L] [--both-ref EPS,DB]   random spectral family (random_aug.py); default level
+                                    phase 0.226452, magnitude 1.80879, both 0.697587 with --both-ref 0.226452,1.80879
+    --aug pgd     [--level 3.33]    time-domain L-inf PGD, eps in uV (pgd_time.py)
     --aug phaseat [--level 0.2618]  PhaseAT-1D, eps in rad (phaseat1d.py)
     --aug wavelet [--level 1]       adversarial analytic-band local-phase ("wavelet") twin, a scale s on the design
                                     budget (bands < 3 Hz 45 deg, 3-8 Hz 2 ms, >= 8 Hz 1 ms of local shift; wavelet.py)
     --aug wavelet-rand [--level 1]  control: the wavelet twin at a RANDOM corner of its box (theta = +-s eps_b, no
                                     attack), with the wavelet twin's warm-up and ramp (wavelet_controls.py)
-    --aug wavelet-mag [--level 1]   control: adversarial wavelet band-envelope GAIN, x' = x + sum_b Re{z_b} g_b, |g_b| <=
-                                    min(s eps_b, 0.9) on the wavelet twin's knots (wavelet_controls.py)
-    --aug wavelet-mag-rand [--level 1]   wavelet-mag's twin at a RANDOM corner of its box (theta = +-min(s eps_b,
+    --aug wavelet-mag [--level 0.669]   control: adversarial wavelet band-envelope GAIN, x' = x + sum_b Re{z_b} g_b,
+                                    |g_b| <= min(s eps_b, 0.9) on the wavelet twin's knots (wavelet_controls.py)
+    --aug wavelet-mag-rand [--level 0.669]   wavelet-mag's twin at a RANDOM corner of its box (theta = +-min(s eps_b,
                                     0.9), no attack), with the wavelet twin's warm-up and ramp (wavelet_controls.py)
-    --aug wavelet-both [--level 1]  adversarial phase AND gain per band, x' = x + sum_b Re{z_b ((1 + g_b)
+    --aug wavelet-both [--level 0.395]  adversarial phase AND gain per band, x' = x + sum_b Re{z_b ((1 + g_b)
                                     e^(i phi_b) - 1)}, |phi_b| <= c eps_b, |g_b| <= min(c 0.669 eps_b, 0.9), both knot sets
                                     attacked together (wavelet_controls.py)
-    --aug wavelet-both-rand [--level 1]  wavelet-both's twin at a RANDOM corner of its two boxes (no attack),
+    --aug wavelet-both-rand [--level 0.395]  wavelet-both's twin at a RANDOM corner of its two boxes (no attack),
                                     with the wavelet twin's warm-up and ramp (wavelet_controls.py)
     attacks also: --attack-steps 5 --warmup-epochs 5 --ramp-epochs 5
     wavelet-rand, wavelet-mag-rand, wavelet-both-rand also: --warmup-epochs 5 --ramp-epochs 5 (no attack steps)
+    Every default level above is the strength of the report's setting (DEFAULT_LEVEL, RAND_LEVEL, RAND_BOTH_REF).
 
 Objective for every method: LAMBDA BCE(model(x), y) + (1 - LAMBDA) BCE(model(x'), y), LAMBDA = 0.5, with two
 forward passes in training mode (x and x' get their own BatchNorm batch statistics, as in the PhaseAT
@@ -48,9 +50,15 @@ NO_LEVEL = ("std",)    # methods without a --level
 ATTACKS = ("pgd", "phaseat", "wavelet", "wavelet-mag", "wavelet-both")
 RANDOM_DRAWS = ("wavelet-rand", "wavelet-mag-rand", "wavelet-both-rand")   # scheduled, drawn (no attack, no attack keys)
 SCHEDULED = ATTACKS + RANDOM_DRAWS    # budget x warm-up + ramp (strength); at strength 0 the step is the ERM step
-DEFAULT_LEVEL = {"pgd": pgd_time.EPS_UV, "phaseat": phaseat1d.EPS_RAD, "wavelet": wavelet.SCALE,
-                 "wavelet-rand": wavelet.SCALE, "wavelet-mag": wavelet.SCALE, "wavelet-mag-rand": wavelet.SCALE,
-                 "wavelet-both": wavelet.SCALE, "wavelet-both-rand": wavelet.SCALE}
+# default --level of each method = the strength of the report's setting (pgd_time.EPS_UV = 25 uV stays the module
+# default of the PGD class)
+DEFAULT_LEVEL = {"pgd": 3.33, "phaseat": phaseat1d.EPS_RAD, "wavelet": wavelet.SCALE,
+                 "wavelet-rand": wavelet.SCALE, "wavelet-mag": 0.669, "wavelet-mag-rand": 0.669,
+                 "wavelet-both": 0.395, "wavelet-both-rand": 0.395}
+# --aug rand: default --level per family and default --both-ref, the report's levels (each setting changes a record by
+# 10% median aligned RMS)
+RAND_LEVEL = {"phase": 0.226452, "magnitude": 1.80879, "both": 0.697587}
+RAND_BOTH_REF = (0.226452, 1.80879)
 # LEVEL_UNIT and MODULE_CONFIG are recorded in each run's configuration and hashed (cfg_hash), so their text is kept
 # exactly as the runs were trained with (R3 = --aug wavelet --level 1)
 LEVEL_UNIT = {"pgd": "uV (L-inf eps)", "phaseat": "rad (|delta| <= eps)",
@@ -104,10 +112,14 @@ def aug_config(aug, family=None, level=None, both_ref=None, steps=DEFAULT_STEPS,
         raise SystemExit(f"--attack-steps/--warmup-epochs/--ramp-epochs only with --aug {'|'.join(SCHEDULED)}")
     cfg = dict(method=aug, lam=LAMBDA)
     if aug == "rand":
-        if family not in FAMILIES or level is None:
-            raise SystemExit(f"--aug rand needs --family {FAMILIES} and --level")
+        if family not in FAMILIES or (level is None and family not in RAND_LEVEL):
+            raise SystemExit(f"--aug rand needs --family {FAMILIES} and --level (default only for {tuple(RAND_LEVEL)})")
+        if level is None:
+            level = RAND_LEVEL[family]
+        if family == "both" and both_ref is None:
+            both_ref = list(RAND_BOTH_REF)
         if (family == "both") != (both_ref is not None):
-            raise SystemExit("--both-ref is required for --family both and only allowed there")
+            raise SystemExit("--both-ref is only allowed for --family both")
         family_budgets(family, level, both_ref)
         cfg.update(family=family, level=float(level), unit=UNITS[family], both_ref=both_ref, lead_mode="shared",
                    remove_shift=True, pad_samples=1000)
