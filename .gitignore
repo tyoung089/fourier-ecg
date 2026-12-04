@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/data/
+/runs/
+*.npy
+*.npz
+*.parquet
+*.pt
